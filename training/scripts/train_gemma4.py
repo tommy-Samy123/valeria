@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
 from pathlib import Path
 
@@ -131,10 +132,28 @@ class Collator:
         return out
 
 
+def drop_or_fail_long(rows: list[dict], collator: "Collator", max_len: int, skip: bool, name: str) -> list[dict]:
+    """Tokenize every example once before training, so an over-long one stops the run now, not hours in."""
+    keep, long_ids = [], []
+    for ex in rows:
+        full = collator.processor.apply_chat_template(ex["messages"], tokenize=False, add_generation_prompt=False)
+        n = collator._encode(full, collator._images(ex["messages"]))["input_ids"].shape[1]
+        if n > max_len:
+            long_ids.append((ex.get("id"), n))
+        else:
+            keep.append(ex)
+    if long_ids:
+        msg = f"{len(long_ids)} {name} examples are longer than --max-len {max_len}: {long_ids[:20]}"
+        if not skip:
+            raise SystemExit(msg + "\nRaise --max-len, fix the data, or pass --skip-long to drop them.")
+        print("warning: dropping " + msg)
+    return keep
+
+
 # Changing any of these between a run and its resume changes the data order or the step count,
 # so the resumed run would silently train on different batches.
 RESUME_KEYS = ["train", "model", "r", "alpha", "lr", "epochs", "max_steps", "micro_batch", "grad_accum", "seed",
-               "finetune_vision"]
+               "finetune_vision", "warmup_ratio"]
 
 
 def check_resume_args(args, resume_from: str | None) -> None:
@@ -143,7 +162,8 @@ def check_resume_args(args, resume_from: str | None) -> None:
     path = args.out / "resume_args.json"
     if resume_from and path.exists():
         saved = json.loads(path.read_text())
-        diff = {k: (saved.get(k), v) for k, v in current.items() if saved.get(k) != v}
+        # Keys missing from an older resume_args.json are skipped, so runs started before a key was added still resume.
+        diff = {k: (saved[k], v) for k, v in current.items() if k in saved and saved[k] != v}
         if diff:
             raise SystemExit(f"--resume with different settings than the original run (saved, now): {diff}")
     elif not resume_from:
@@ -163,6 +183,7 @@ def main() -> None:
     ap.add_argument("--r", type=int, default=16)
     ap.add_argument("--alpha", type=int, default=32)
     ap.add_argument("--lr", type=float, default=2e-4)
+    ap.add_argument("--warmup-ratio", type=float, default=0.03, help="fraction of optimizer steps used for LR warmup")
     ap.add_argument("--epochs", type=float, default=2)
     ap.add_argument("--max-steps", type=int, default=-1, help="override epochs, e.g. 30 for a smoke test")
     ap.add_argument("--micro-batch", type=int, default=4)
@@ -174,6 +195,8 @@ def main() -> None:
     ap.add_argument("--merge-dir", type=Path, help="where to write the merged model (default: OUT/merged, about 10 GB)")
     ap.add_argument("--save-steps", type=int, default=50, help="checkpoint every N optimizer steps")
     ap.add_argument("--eval-steps", type=int, default=50)
+    ap.add_argument("--skip-long", action="store_true",
+                    help="drop examples longer than --max-len instead of stopping before training")
     ap.add_argument("--resume", action="store_true",
                     help="continue from the newest checkpoint in OUT/checkpoints; starts fresh if there is none")
     args = ap.parse_args()
@@ -219,17 +242,28 @@ def main() -> None:
     val_rows = load_jsonl(args.val)
     random.Random(args.seed).shuffle(val_rows)
     val_rows = val_rows[: args.val_limit]
+    collator = Collator(processor, args.max_len)
+    train_rows = drop_or_fail_long(train_rows, collator, args.max_len, args.skip_long, "train")
+    val_rows = drop_or_fail_long(val_rows, collator, args.max_len, args.skip_long, "val")
     print(f"train examples: {len(train_rows)} ({sum(map(has_image, train_rows))} with images); val: {len(val_rows)}")
 
     train_ds = PackDataset(make_packs(train_rows, args.micro_batch, args.seed))
     val_ds = PackDataset(make_packs(val_rows, args.micro_batch, args.seed)) if val_rows else None
     bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+    if not bf16:
+        print("note: this GPU has no bf16, training in fp16; if the loss turns nan, use an L4/A100 instead")
+
+    # An integer warmup works on every transformers version (a float warmup_steps is only a ratio from v5 on).
+    steps_per_epoch = max(len(train_ds) // args.grad_accum, 1)  # same rounding as Trainer
+    total_steps = args.max_steps if args.max_steps > 0 else math.ceil(args.epochs * steps_per_epoch)
+    warmup_steps = math.ceil(total_steps * args.warmup_ratio)
+    print(f"optimizer steps: {total_steps}, warmup steps: {warmup_steps}")
 
     trainer = Trainer(
         model=model,
         train_dataset=train_ds,
         eval_dataset=val_ds,
-        data_collator=Collator(processor, args.max_len),
+        data_collator=collator,
         args=TrainingArguments(
             output_dir=str(ckpt_dir),
             per_device_train_batch_size=1,
@@ -239,7 +273,7 @@ def main() -> None:
             max_steps=args.max_steps,
             learning_rate=args.lr,
             lr_scheduler_type="cosine",
-            warmup_steps=0.03,
+            warmup_steps=warmup_steps,
             weight_decay=0.001,
             max_grad_norm=0.3,
             optim="adamw_8bit",

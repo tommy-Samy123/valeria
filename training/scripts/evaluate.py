@@ -121,7 +121,7 @@ def run_model(args, rows: list[dict]) -> list[dict]:
         enc = processor(**kwargs).to(model.device)
         t0 = time.time()
         with torch.no_grad():
-            out = model.generate(**enc, max_new_tokens=160, do_sample=False)
+            out = model.generate(**enc, max_new_tokens=args.max_new_tokens, do_sample=False)
         raw = tok.decode(out[0][enc["input_ids"].shape[1]:], skip_special_tokens=True)
         preds.append({
             "id": ex.get("id"), "kind": ex.get("kind"), "user": user_text(ex), "label": ex["label"],
@@ -139,6 +139,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--limit", type=int, default=0, help="evaluate only the first N examples per file")
     ap.add_argument("--chat-template", default="gemma-4")
+    ap.add_argument("--max-new-tokens", type=int, default=256, help="matches the app's 256-token limit")
     ap.add_argument("--load-in-4bit", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--score-only", type=Path, help="re-score an existing predictions.jsonl")
     args = ap.parse_args()

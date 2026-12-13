@@ -404,7 +404,8 @@ def build(split: str, per_category: int, g: Gen, noise: float) -> list[dict]:
     mods = templates_for(split, MODIFIERS)
     for _ in range(int(scale * 1.4)):
         cat, suffix, flags, parts = g.rng.choice(mods)
-        tpl, tparts = g.rng.choice(templates_for(split, TEMPLATES[cat]) or TEMPLATES[cat])
+        # No fallback to the full template list: that would leak train wording into val/test.
+        tpl, tparts = g.rng.choice(templates_for(split, TEMPLATES[cat]))
         allowed = [b for b in (tparts or BODY[cat]) if parts is None or b in parts] or (parts or BODY[cat])
         body = g.rng.choice(allowed)
         subj = g.subject()

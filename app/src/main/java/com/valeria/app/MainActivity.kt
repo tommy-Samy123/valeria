@@ -367,7 +367,12 @@ fun ValeriaScreen(
             onPick = { assetName ->
                 showSamples = false
                 val path = copySampleToCache(context, assetName)
-                if (path != null) handleInput(typed, path).also { typed = "" }
+                if (path != null) {
+                    handleInput(typed, path)
+                    typed = ""
+                } else {
+                    Toast.makeText(context, "Couldn't open that sample photo", Toast.LENGTH_SHORT).show()
+                }
             },
             onDismiss = { showSamples = false }
         )
@@ -593,8 +598,13 @@ private fun SamplePhotoDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val bmp = remember(name) {
-                            context.assets.open("$SAMPLES_DIR/$name").use {
-                                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 4 })
+                            // A thumbnail that fails to decode just shows no picture; it must not crash the dialog.
+                            try {
+                                context.assets.open("$SAMPLES_DIR/$name").use {
+                                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 8 })
+                                }
+                            } catch (t: Throwable) {
+                                null
                             }
                         }
                         bmp?.let {
@@ -620,7 +630,11 @@ private fun SamplePhotoDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun PhotoThumb(path: String) {
     val bmp = remember(path) {
-        BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 4 })
+        try {
+            BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 4 })
+        } catch (t: Throwable) {
+            null
+        }
     }
     bmp?.let {
         Image(

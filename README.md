@@ -1,39 +1,27 @@
 # Valeria
 
-Voice-activated first-aid assistant for Android. Works **offline** using on-device speech and either **Gemma 3 via MediaPipe** (default) or a **hardcoded rule-based** first-aid flow.
+Voice-activated first-aid assistant for Android. Works **offline** using on-device speech and either Valeria's **fine-tuned Gemma 4 E2B triage model** (default, run with LiteRT-LM) or a **hardcoded rule-based** first-aid flow.
 
 ## Features
 
 - **Speech-to-text**: Android `SpeechRecognizer` with `EXTRA_PREFER_OFFLINE` when available (no internet required when language pack is installed).
 - **Text-to-speech**: Android `TextToSpeech` using the default system engine (offline when language data is installed).
-- **Gemma 3 (default)**: On-device LLM using [MediaPipe LLM Inference](https://ai.google.dev/edge/mediapipe/solutions/genai/llm_inference/android) (`com.google.mediapipe:tasks-genai`). Requires a compatible **`.task`** model file (see below).
-- **Hardcoded rules**: Fast keyword matching for common injuries — no model file; toggle in **Settings**.
+- **Triage model (default)**: the fine-tuned Gemma 4 E2B model (`model.litertlm`, about 3 GB) runs on the phone with the [LiteRT-LM Android engine](https://ai.google.dev/edge/litert-lm/android) (`com.google.ai.edge.litertlm:litertlm-android`). It reads the user's words and/or a photo and returns only a JSON label (injury category, red flags, clarifying question). The treatment steps Valeria says come from the app's own protocol cards (`FirstAidResponse.kt`), and red-flag rules (`RedFlagRules.kt`) can escalate to an emergency.
+- **Photos**: pick a photo from the gallery, or try one of the bundled sample photos (`app/src/main/assets/samples/`, one per injury type; credits in `ATTRIBUTION.md` there).
+- **Hardcoded rules**: Fast keyword matching for common injuries — no model file; toggle in **Settings**. Also used automatically when the model file is missing.
 
-## Gemma 3 model file
+## The model file
 
-1. Obtain a **MediaPipe-compatible** Gemma 3 (e.g. 270M IT Q8) model in **`.task`** format, per [Google’s LLM Inference documentation](https://ai.google.dev/edge/mediapipe/solutions/genai/llm_inference/android) or community bundles such as [litert-community/gemma-3-270m-it](https://huggingface.co/litert-community/gemma-3-270m-it) on Hugging Face (accept license / `hf auth login` if required).
-2. Save the file as **`gemma3-270m-it-q8.task`** (must match this exact name — see `FirstAidSystemPrompt.MODEL_ASSET_NAME`).
-3. Place it in **`app/src/main/assets/`** so it is bundled into the APK, **or** copy the same filename into the app’s internal files directory at runtime.
-
-Without this file, **Gemma mode** will show an error when you speak; switch to **Hardcoded rules** in Settings or add the model.
+The model is too big for the APK, so it is copied onto the phone separately (`adb push` into `/sdcard/Android/data/com.valeria.app/files/model.litertlm`). Step-by-step instructions are in **[MODEL_ON_PHONE.md](MODEL_ON_PHONE.md)**.
 
 ## Requirements
 
 - **minSdk 26** (Android 8.0)
 - **targetSdk 34**
 - Microphone permission (requested at runtime)
-- **Gemma mode**: A recent, capable phone (e.g. Pixel 8 class or Samsung S23+) is recommended; emulators are often unreliable for LLM inference.
+- **Model mode**: a recent phone with about 8 GB RAM or more is recommended (the model is about 3 GB); emulators are often unreliable for LLM inference.
 
-### If the app dies while loading Gemma (log shows `lowmemorykiller`, XNNPACK `remap failed`, or `lib/x86_64`)
-
-That usually means **not enough RAM for the model + TensorFlow Lite** (common on **x86_64 AVDs**). Try:
-
-1. **Use a physical Android device** (best).
-2. **Increase AVD RAM** (e.g. **8 GB+**), cold boot, and use a **system image with Google Play** if you rely on Play services.
-3. **Wipe app data** or uninstall/reinstall to clear a bad `.xnnpack_cache` under app cache.
-4. Temporarily switch **Settings → Hardcoded rules** so the rest of the app works.
-
-The app loads the LLM with **GPU first**, then **CPU**, and uses **256 max tokens** to reduce memory use.
+The app loads the model with **GPU first**, then **CPU**, and falls back to text-only if the photo encoder cannot load.
 
 For best offline behavior:
 
@@ -42,14 +30,14 @@ For best offline behavior:
 
 ## Build and run
 
-The project uses **Android Gradle Plugin 8.5.2+** and **Gradle 8.7** so native libraries (including MediaPipe’s `libllm_inference_engine_jni.so`) are **ZIP-aligned for 16 KB page-size devices**, matching [Google’s requirement](https://developer.android.com/guide/practices/page-sizes) for Play when you target Android 15+.
+The project uses **Android Gradle Plugin 8.13**, **Gradle 8.14.3** and **Kotlin 2.4** (LiteRT-LM is built with Kotlin 2.4 and Java 25 bytecode, which older toolchains cannot read); AGP 8.5.1+ also means native libraries (including LiteRT-LM's) are **ZIP-aligned for 16 KB page-size devices**, matching [Google’s requirement](https://developer.android.com/guide/practices/page-sizes) for Play when you target Android 15+.
 
 1. Open the project in **Android Studio** (Hedgehog or newer recommended).
-2. Sync Gradle (Android Studio will use or create the Gradle wrapper).
-3. Connect a **physical device** (recommended for Gemma) or an emulator (API 26+).
+2. Sync Gradle.
+3. Connect a **physical device** (recommended for the model) or an emulator (API 26+).
 4. Run the **app** configuration.
 
-From the command line (after Gradle wrapper is present):
+From the command line:
 
 ```bash
 # Windows
@@ -65,15 +53,19 @@ Install the APK from `app/build/outputs/apk/debug/`.
 
 ```
 app/src/main/java/com/valeria/app/
-├── MainActivity.kt              # Navigation, chat, mic, Gemma vs hardcoded
+├── MainActivity.kt              # Navigation, chat, mic, photos, model vs hardcoded
 ├── ValeriaApp.kt
 ├── firstaid/
 │   └── FirstAidResponse.kt      # Rule-based first-aid responses
 ├── llm/
-│   ├── FirstAidSystemPrompt.kt  # Prompt wrapper + MODEL_ASSET_NAME
-│   └── GemmaLlmEngine.kt        # MediaPipe LlmInference + session
+│   ├── TriageModelEngine.kt     # LiteRT-LM engine: loads model.litertlm, text + photo -> JSON
+│   └── TriageSystemPrompt.kt    # Exact system prompt used in training
 ├── settings/
-│   └── AppSettingsRepository.kt # DataStore: hardcoded vs Gemma (default Gemma)
+│   └── AppSettingsRepository.kt # DataStore: hardcoded vs model (default model)
+├── triage/
+│   ├── TriageResult.kt          # Parses the model's JSON label
+│   ├── RedFlagRules.kt          # Emergency red-flag keyword rules
+│   └── TriageResponder.kt       # Label + red flags -> protocol card reply
 ├── speech/
 │   ├── SpeechToTextHelper.kt
 │   └── TextToSpeechHelper.kt
@@ -87,9 +79,9 @@ app/src/main/java/com/valeria/app/
 ## Usage
 
 1. Grant microphone permission when prompted.
-2. Open **Settings** (gear) to choose **Gemma 3 (MediaPipe)** or **Hardcoded rules**.
-3. Tap the **mic** and describe the situation (e.g. *"I cut my hand"*, *"nosebleed"*).
-4. Valeria replies in the chat and speaks the answer (Gemma streams text as it generates).
+2. Open **Settings** (gear) to choose the **triage model** or **Hardcoded rules**.
+3. Tap the **mic** and describe the situation (e.g. *"I cut my hand"*, *"nosebleed"*), or send a photo (gallery or sample photos).
+4. Valeria replies in the chat and speaks the answer.
 
 ## Disclaimer
 
@@ -97,4 +89,4 @@ Valeria is for **support and quick guidance**, not emergency response. In an eme
 
 ## Later (not in this build)
 
-- **Computer vision** for wound/injury analysis when the app is **online** (planned).
+- **First-run model download** so the model doesn't need `adb push` (see MODEL_ON_PHONE.md).

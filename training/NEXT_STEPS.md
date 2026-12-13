@@ -56,18 +56,18 @@ runtime, skip sections 1 to 6 and run **section 7** from its first cell (it clon
 copies the `.litertlm` to `MyDrive/valeria_runs/mix_r16/litert/`, and scores a sample of the test set with the
 exported file. Then on the Mac: `training/scripts/download_run.sh mix_r16 --litert`.
 
-If Colab runs out of memory during export, use Runtime → Change runtime type → High-RAM, or run the same two commands
-on a Mac with 32 GB+ RAM (there `merge_lora.py` uses `--backend peft` on the CPU automatically; install
+**If the export is Killed (out of RAM):** the Colab cell already runs it with `LOW_MEM=1` (adds `--use_v2=True`,
+Converter V2, which streams the weights). If it is still killed, use Runtime → Change runtime type → High-RAM, run
+section 7 on Kaggle (about 30 GB RAM, free), or run the same two commands on a Mac with 32 GB+ RAM (there `merge_lora.py` uses `--backend peft` on the CPU automatically; install
 `pip install torch transformers peft accelerate pillow` and `uv tool install litert-torch-nightly` first).
 
 **What to look for:** the test prompts in 2b should print one JSON object each, like
 `{"category":"laceration","also":[],"emergency":false,...}`. If you see prose or treatment steps instead, the
 system prompt or chat template is not being applied: stop and check before going further.
 
-**Photos and the export.** Google's published Gemma 4 command (the default here) may produce a text-only model. To
-try keeping the vision encoder, run 2b as `MULTIMODAL=1 training/scripts/export_litertlm.sh ...` (adds
-`--task=multimodal_lm`, taken from Google's MedGemma 2 conversion codelab). Step 4b tells you whether photos work in
-the exported file. See `EXPORT.md` for the open questions.
+**Photos and the export.** The default export already includes the vision encoder: the export log shows
+`task: multimodal_lm` and `export_vision_encoder: True`, so no extra flag is needed. Step 4b tells you whether photos
+work in the exported file. See `EXPORT.md` for the open questions.
 
 ## Step 3. Compare the base model with the fine-tuned runs
 
@@ -123,7 +123,7 @@ Photos the model has never seen are the honest check, especially for sprains (on
          --data training/data/own_photos/test.jsonl --out training/outputs/eval_own_litert
      ```
      Each line prints `label -> prediction`. If every photo comes back `INVALID`, the export dropped the vision
-     encoder: redo step 2b with `MULTIMODAL=1`.
+     encoder even though the export log said `export_vision_encoder: True`: check the log and see `EXPORT.md`.
 
 With fewer than about 30 photos, treat the accuracy as a spot check, not a result. Never move these photos into
 training; they are only useful while unseen.

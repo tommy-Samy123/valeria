@@ -39,9 +39,13 @@ https://developers.google.com/edge/litert-lm/models/gemma-4. Their example passe
    (https://codelabs.developers.google.com/codelabs/medgemma2-e4b-google-tensor) passes a local merged folder, so it
    should. If it doesn't, push the merged model to a *private* Hugging Face repo and pass that id.
 2. **Is the vision encoder kept?** Some community Gemma 4 `.litertlm` conversions are text-only. The same codelab exports
-   with `--task=multimodal_lm` (plus Tensor-NPU-specific flags we don't use); `MULTIMODAL=1 export_litertlm.sh` adds that flag.
+   with `--task=multimodal_lm` (plus Tensor-NPU-specific flags we don't use). Our default export already does this: the
+   export log shows `task: multimodal_lm` and `export_vision_encoder: True`, so no extra flag is needed.
    Check with a photo (`eval_litertlm.py` on `make_photo_testset.py` output, or the command above). If images are dropped,
    use the small CNN classifier for photos (see `docs/LLM_FINETUNE_PLAN.md` §2).
 3. **Does quantization change answers?** `eval_litertlm.py --limit 60` scores the exported file on the test sets with
    `litert-lm`; compare with the GPU numbers using `compare_evals.py eval_mix_r16 eval_litert_mix_r16`.
 4. **Size and RAM:** expect a file of about 2.6 GB. Measure peak memory with Android Studio Profiler against the 3 GB constraint.
+
+**If the export is Killed (out of RAM):** run it as `LOW_MEM=1 export_litertlm.sh ...` (adds `--use_v2=True`, Converter V2,
+which streams the weights), or use a High-RAM Colab runtime, Kaggle (about 30 GB RAM, free), or a Mac with 32 GB+.

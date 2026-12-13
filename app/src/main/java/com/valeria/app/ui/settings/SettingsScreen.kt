@@ -25,7 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.valeria.app.llm.FirstAidSystemPrompt
+import com.valeria.app.llm.TriageModelEngine
 import com.valeria.app.settings.AppSettingsRepository
 import kotlinx.coroutines.launch
 
@@ -72,21 +72,22 @@ fun SettingsScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Default is Gemma 3 via MediaPipe (on-device). Add ${FirstAidSystemPrompt.MODEL_ASSET_NAME} under app/src/main/assets/ to bundle the model.",
+                text = "Default is Valeria's fine-tuned Gemma 4 model, on the phone. Copy ${TriageModelEngine.MODEL_FILE_NAME} to " +
+                    "Android/data/com.valeria.app/files/ (see MODEL_ON_PHONE.md). Without it, the built-in rules answer.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.Gray
             )
             Spacer(modifier = Modifier.height(24.dp))
 
             ResponseModeRow(
-                title = "Gemma 3 (MediaPipe)",
-                subtitle = "On-device AI — needs a compatible .task model file",
+                title = "Gemma 4 triage model",
+                subtitle = "On-device AI that reads words and photos. Treatment steps still come from the app's vetted cards.",
                 selected = !useHardcodedRules,
                 onClick = { scope.launch { repository.setUseHardcodedRules(false) } }
             )
             Spacer(modifier = Modifier.height(12.dp))
             ResponseModeRow(
-                title = "Hardcoded rules",
+                title = "Built-in rules",
                 subtitle = "Fast keyword matching, no model file",
                 selected = useHardcodedRules,
                 onClick = { scope.launch { repository.setUseHardcodedRules(true) } }

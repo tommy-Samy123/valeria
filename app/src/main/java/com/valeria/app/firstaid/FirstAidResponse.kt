@@ -122,6 +122,29 @@ object FirstAidResponse {
         }
     }
 
+    /** Start of [emergencyCard]; lets callers tell whether a reply already leads with the emergency text. */
+    const val EMERGENCY_PREFIX = "This may be a medical emergency"
+
+    /**
+     * Vetted protocol card for a triage category from the fine-tuned model, or null for "none" / "unclear".
+     * The model never writes treatment text; it only picks which of these cards Valeria reads out.
+     */
+    fun protocolCard(category: String): String? = when (category) {
+        "abrasion", "laceration" -> bleedingResponse()
+        "burn" -> burnResponse()
+        "fracture" -> fractureResponse()
+        "sprain" -> sprainResponse()
+        "nosebleed" -> nosebleedResponse()
+        "bruise" -> bruiseResponse()
+        else -> null
+    }
+
+    fun emergencyCard(): String = emergencyResponse()
+
+    fun headInjuryCard(): String = headInjuryResponse()
+
+    fun chokingCard(): String = chokeResponse()
+
     private fun detectInjuries(input: String): List<Injury> {
         val found = injuryPriority.filter { matches(input, injuryKeywords.getValue(it)) }.toMutableList()
         if (found.isEmpty() && matches(input, sprainBodyParts)) found.add(Injury.SPRAIN)

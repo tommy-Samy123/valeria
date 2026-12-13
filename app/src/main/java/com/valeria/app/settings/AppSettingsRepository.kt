@@ -16,7 +16,7 @@ class AppSettingsRepository(private val context: Context) {
     private val useHardcodedRulesKey = booleanPreferencesKey("use_hardcoded_rules")
 
     /**
-     * When false (default), responses use Gemma 3 via MediaPipe on-device LLM.
+     * When false (default), responses use the fine-tuned Gemma 4 triage model via LiteRT-LM.
      * When true, responses use the built-in rule-based first-aid matcher.
      */
     val useHardcodedRules: Flow<Boolean> = context.dataStore.data.map { prefs ->

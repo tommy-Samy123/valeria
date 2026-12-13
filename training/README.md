@@ -21,7 +21,14 @@ rule-based red-flag check runs before and after the model (see `docs/LLM_FINETUN
 | `scripts/prepare_images.py` | Relabels, de-duplicates, splits, and resizes photos; writes the attribution file |
 | `scripts/train_gemma4.py` | LoRA fine-tuning with Unsloth (GPU) |
 | `scripts/evaluate.py` | Scores the base or fine-tuned model; writes report, confusion matrix, predictions |
+| `scripts/download_run.sh` | Copies a finished run (adapter, eval reports) from Google Drive to `training/outputs/` |
+| `scripts/merge_lora.py` | Merges a LoRA adapter into the 16-bit base model for export |
+| `scripts/export_litertlm.sh` | Converts the merged model to `.litertlm` and runs test prompts |
+| `scripts/compare_evals.py` | Side-by-side table of eval reports (base vs fine-tuned), fixed/broken examples |
+| `scripts/make_photo_testset.py` | Turns a folder of your own photos into a test file for `evaluate.py` |
+| `scripts/eval_litertlm.py` | Scores the exported `.litertlm` with the `litert-lm` CLI (no GPU) |
 | `notebooks/valeria_finetune_colab.ipynb` | Runs everything above on Colab |
+| `NEXT_STEPS.md` | **After training:** download, export, compare, test your photos, phone |
 | `EXPORT.md` | Converting the merged model to `.litertlm` for Android |
 
 Generated data (`training/data/`) and model outputs (`training/outputs/`) are git-ignored. Regenerate them with the scripts.
@@ -105,6 +112,6 @@ To use a machine without Drive (Kaggle, a lab GPU), download `valeria_runs` from
 3. **Run 1:** text only, vision frozen. Evaluate.
 4. **Run 2:** text + photos. Evaluate. Check that text accuracy didn't drop.
 5. Optional **run 3:** `--finetune-vision` if photo accuracy is below 85%.
-6. Pick the run with the best **emergency recall**, then the best category accuracy. Export it (see `EXPORT.md`).
+6. Pick the run with the best **emergency recall**, then the best category accuracy. Export it (see `NEXT_STEPS.md`).
 
 Unsloth notes that a training loss of 13–15 can be normal for Gemma 4 E2B. Judge runs by `evaluate.py`, not by loss.

@@ -28,8 +28,10 @@ rule-based red-flag check runs before and after the model (see `docs/LLM_FINETUN
 | `scripts/make_photo_testset.py` | Turns a folder of your own photos into a test file for `evaluate.py` |
 | `scripts/eval_litertlm.py` | Scores the exported `.litertlm` with the `litert-lm` CLI (no GPU) |
 | `notebooks/valeria_finetune_colab.ipynb` | Runs everything above on Colab |
+| `notebooks/valeria_export_kaggle.ipynb` | Merges and exports the phone model on Kaggle (free, 30 GB RAM) |
 | `NEXT_STEPS.md` | **After training:** download, export, compare, test your photos, phone |
 | `EXPORT.md` | Converting the merged model to `.litertlm` for Android |
+| `KAGGLE_EXPORT.md` | Click-by-click Kaggle export steps |
 
 Generated data (`training/data/`) and model outputs (`training/outputs/`) are git-ignored. Regenerate them with the scripts.
 

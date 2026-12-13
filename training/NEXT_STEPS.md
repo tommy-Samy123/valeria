@@ -41,6 +41,8 @@ Everything lands in `training/outputs/`, which git ignores.
 
 ## Step 2. Merge the adapter and export a `.litertlm` for the phone
 
+**Free Colab doesn't have enough memory for the export. Use Kaggle instead: follow [`KAGGLE_EXPORT.md`](KAGGLE_EXPORT.md).**
+
 The phone runs one file (about 2.6 GB). Making it takes two commands:
 
 ```bash

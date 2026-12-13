@@ -52,7 +52,7 @@ training/scripts/export_litertlm.sh training/outputs/mix_r16/merged training/out
 ```
 
 **Easiest: run it in Colab.** Open `training/notebooks/valeria_finetune_colab.ipynb` fresh from GitHub, pick a GPU
-runtime, run section 1 (clone, install, mount Drive), skip sections 2 to 6, and run **section 7**. It merges, exports,
+runtime, skip sections 1 to 6 and run **section 7** from its first cell (it clones the code, installs the pinned libraries and mounts Drive). It merges, exports,
 copies the `.litertlm` to `MyDrive/valeria_runs/mix_r16/litert/`, and scores a sample of the test set with the
 exported file. Then on the Mac: `training/scripts/download_run.sh mix_r16 --litert`.
 

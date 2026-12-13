@@ -6,6 +6,10 @@ Needs a free Roboflow account and API key (https://app.roboflow.com -> Settings 
   pip install -r training/requirements-data.txt
   python3 training/scripts/download_images.py               # all enabled sources
   python3 training/scripts/download_images.py --only ankle_sprain
+  python3 training/scripts/download_images.py --inspect        # list versions, image counts, classes; no download
+  python3 training/scripts/download_images.py --inspect --stage v2
+
+Sources marked "local": true (e.g. own_photos) are never downloaded; put the files in place by hand.
 
 Raw exports land in training/data/raw/<source name>/ (git-ignored).
 """
@@ -33,10 +37,35 @@ def latest_version(project, explicit: int | None):
     raise RuntimeError("no published dataset version found (fork it and generate a version)")
 
 
+def inspect(rf, src: dict) -> None:
+    """Print what Roboflow reports for a source, so candidates can be checked before enabling them."""
+    print(f"\n== {src['name']}  ({src['license']} per config)  {src['url']}")
+    try:
+        project = rf.workspace(src["workspace"]).project(src["project"])
+    except Exception as e:
+        print(f"   cannot open project: {e}")
+        return
+    for attr in ("type", "images", "classes", "splits"):
+        print(f"   {attr}: {getattr(project, attr, '?')}")
+    try:
+        versions = project.versions()
+        print(f"   published versions: {[getattr(v, 'version', v) for v in versions] or 'none (fork it first)'}")
+    except Exception as e:
+        print(f"   versions: unknown ({e})")
+    unmapped = [c for c in (getattr(project, "classes", None) or {}) if "*" not in src["class_map"]
+                and " ".join(c.lower().replace("-", " ").replace("_", " ").split())
+                not in {" ".join(k.lower().replace("-", " ").replace("_", " ").split()) for k in src["class_map"]}]
+    if unmapped:
+        print(f"   classes not in class_map (will be dropped): {unmapped}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only", nargs="*", help="source names to download")
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "raw")
+    ap.add_argument("--inspect", action="store_true",
+                    help="print license, type, image count, classes and versions for each source (disabled too)")
+    ap.add_argument("--stage", help='only sources with this "stage" value, e.g. v2')
     args = ap.parse_args()
 
     key = os.environ.get("ROBOFLOW_API_KEY")
@@ -49,6 +78,14 @@ def main() -> None:
     sources = json.loads((ROOT / "config" / "image_sources.json").read_text())["sources"]
     for src in sources:
         if args.only and src["name"] not in args.only:
+            continue
+        if args.stage and src.get("stage") != args.stage:
+            continue
+        if src.get("local"):
+            print(f"skip {src['name']}: local source, add files by hand under {args.out / src['name']}")
+            continue
+        if args.inspect:
+            inspect(rf, src)
             continue
         if not src.get("enabled") and not args.only:
             print(f"skip {src['name']}: disabled ({src.get('_why_disabled', '')[:80]}...)")

@@ -15,6 +15,10 @@ Steps:
 Usage:
   python3 training/scripts/prepare_images.py
   python3 training/scripts/prepare_images.py --max-per-class 600   # cap classes to limit imbalance
+  python3 training/scripts/prepare_images.py --holdout-sources own_photos   # whole source goes to test only
+
+Sources can set "red_flag_map" ({source class: [red_flags keys]}) so, e.g., a stab wound is labeled
+laceration + deep_wound with emergency=true instead of a plain laceration.
 """
 from __future__ import annotations
 
@@ -52,6 +56,8 @@ HINTS = {
     "sprain": ["I twisted it playing soccer", "I rolled it on the stairs", "I landed on it wrong"],
     "bruise": ["I bumped it on the table", "I got hit with a ball", "I banged it on the door"],
     "none": ["does this look okay", "is something wrong here", "it feels a little sore"],
+    "fracture": ["I heard a crack when I fell", "it looks bent", "I can't put any weight on it"],
+    "nosebleed": ["my nose started bleeding", "I got hit in the nose", "it won't stop dripping"],
 }
 CLARIFY = {
     "none": "I don't see an injury in this photo. What happened, and where does it hurt?",
@@ -70,29 +76,38 @@ def map_class(name: str, class_map: dict) -> str | None:
     return lookup.get(norm(name))
 
 
-def collect(src_dir: Path, cfg: dict) -> list[tuple[Path, str]]:
-    """Return (image path, valeria category) pairs for one raw source."""
-    items: list[tuple[Path, str]] = []
+def map_flags(name: str, cfg: dict) -> tuple[str, ...]:
+    lookup = {norm(k): v for k, v in cfg.get("red_flag_map", {}).items()}
+    return tuple(lookup.get(norm(name), ()))
+
+
+def collect(src_dir: Path, cfg: dict) -> list[tuple[Path, str, tuple[str, ...]]]:
+    """Return (image path, valeria category, red flags) for one raw source."""
+    items: list[tuple[Path, str, tuple[str, ...]]] = []
     if cfg["format"] == "folder":
         for split_dir in [d for d in src_dir.iterdir() if d.is_dir()]:
             for class_dir in [d for d in split_dir.iterdir() if d.is_dir()]:
                 label = map_class(class_dir.name, cfg["class_map"])
                 if label is None:
                     continue
-                items += [(p, label) for p in class_dir.iterdir() if p.suffix.lower() in IMAGE_EXTS]
+                flags = map_flags(class_dir.name, cfg)
+                items += [(p, label, flags) for p in class_dir.iterdir() if p.suffix.lower() in IMAGE_EXTS]
     elif cfg["format"] == "coco":
         for ann_file in src_dir.rglob("_annotations.coco.json"):
             coco = json.loads(ann_file.read_text())
             cats = {c["id"]: c["name"] for c in coco["categories"]}
             labels_per_image: dict[int, set[str]] = defaultdict(set)
+            flags_per_image: dict[int, set[str]] = defaultdict(set)
             for a in coco["annotations"]:
                 lab = map_class(cats[a["category_id"]], cfg["class_map"])
                 if lab:
                     labels_per_image[a["image_id"]].add(lab)
+                    flags_per_image[a["image_id"]].update(map_flags(cats[a["category_id"]], cfg))
             for img in coco["images"]:
                 labs = labels_per_image.get(img["id"], set())
                 if len(labs) == 1:  # skip unlabeled images and images showing several injury types
-                    items.append((ann_file.parent / img["file_name"], next(iter(labs))))
+                    flags = tuple(sorted(flags_per_image.get(img["id"], set())))
+                    items.append((ann_file.parent / img["file_name"], next(iter(labs)), flags))
     else:
         raise ValueError(f"unsupported format {cfg['format']}")
     return items
@@ -132,15 +147,15 @@ def split_for(group_key: str) -> str:
     return "test" if h == 0 else "val" if h == 1 else "train"
 
 
-def make_example(rel_path: str, label: str, rng: random.Random) -> dict:
+def make_example(rel_path: str, label: str, rng: random.Random, red_flags: tuple[str, ...] = ()) -> dict:
     prompt = rng.choice(PROMPTS)
     if rng.random() < 0.3:
         prompt = (rng.choice(HINTS[label]) + ". " + prompt).strip()
     target = {
         "category": label,
         "also": [],
-        "emergency": False,
-        "red_flags": [],
+        "emergency": bool(red_flags),
+        "red_flags": list(red_flags),
         "body_part": None,
         "clarify": CLARIFY.get(label),
     }
@@ -164,6 +179,8 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "images")
     ap.add_argument("--max-side", type=int, default=768)
     ap.add_argument("--max-per-class", type=int, default=0, help="cap training groups per class (0 = no cap)")
+    ap.add_argument("--holdout-sources", nargs="*", default=[],
+                    help="sources whose images all go to test (off-distribution check, e.g. own_photos)")
     ap.add_argument("--seed", type=int, default=3407)
     args = ap.parse_args()
     rng = random.Random(args.seed)
@@ -177,9 +194,9 @@ def main() -> None:
             print(f"skip {src_dir.name}: not in image_sources.json")
             continue
         items = collect(src_dir, cfg)
-        print(f"{src_dir.name}: {len(items)} labeled images {dict(Counter(l for _, l in items))}")
+        print(f"{src_dir.name}: {len(items)} labeled images {dict(Counter(l for _, l, _ in items))}")
         used_sources.append(cfg)
-        records += [{"path": p, "label": l, "source": src_dir.name} for p, l in items]
+        records += [{"path": p, "label": l, "flags": f, "source": src_dir.name} for p, l, f in items]
     if not records:
         raise SystemExit(f"No images found under {args.raw}. Run download_images.py first.")
 
@@ -204,13 +221,18 @@ def main() -> None:
     split_rows: dict[str, list[dict]] = defaultdict(list)
     per_class_groups: Counter = Counter()
     stats: Counter = Counter()
+    src_stats: Counter = Counter()  # per source and class, to spot classes that come from one source only
     for gid, rs in sorted(by_group.items()):
         labels = {r["label"] for r in rs}
         if len(labels) > 1:
             continue  # the same photo labeled differently by different sources: unreliable, skip
         label = labels.pop()
         rep = rs[0]
-        split = split_for(f"{rep['source']}/{rep['path'].name}")
+        if any(r["source"] in args.holdout_sources for r in rs):
+            split = "test"
+        else:
+            split = split_for(f"{rep['source']}/{rep['path'].name}")
+        flags = tuple(sorted({f for r in rs for f in r["flags"]}))
         if split == "train" and args.max_per_class and per_class_groups[label] >= args.max_per_class:
             continue
         per_class_groups[label] += split == "train"
@@ -224,11 +246,12 @@ def main() -> None:
                 im.thumbnail((args.max_side, args.max_side))
                 im.save(dest, "JPEG", quality=90)
             rel = dest.relative_to(args.out.parent).as_posix()  # e.g. images/train/burn/x.jpg
-            ex = make_example(rel, label, rng)
+            ex = make_example(rel, label, rng, flags)
             ex["id"] = f"img-{split}-{len(split_rows[split]):05d}"
             ex["source"] = r["source"]
             split_rows[split].append(ex)
             stats[f"{split}/{label}"] += 1
+            src_stats[f"{split}/{r['source']}/{label}"] += 1
 
     for split, rows in split_rows.items():
         rng.shuffle(rows)
@@ -238,6 +261,8 @@ def main() -> None:
 
     lines = ["# Image dataset attribution", "", "Images were adapted (resized, relabeled) from these datasets:", ""]
     for s in used_sources:
+        if s.get("local"):
+            continue
         lines.append(f"- **{s['project']}** by {s['author']}, {s['url']}, licensed {s['license']}.")
     (args.out / "ATTRIBUTION.md").write_text("\n".join(lines) + "\n")
     summary = {
@@ -245,6 +270,8 @@ def main() -> None:
         "photo_groups": len(by_group),
         "groups_with_conflicting_labels_skipped": conflicts,
         "written": dict(sorted(stats.items())),
+        "written_by_source": dict(sorted(src_stats.items())),
+        "holdout_sources": args.holdout_sources,
     }
     (args.out / "stats.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))

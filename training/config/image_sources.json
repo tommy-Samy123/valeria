@@ -72,6 +72,243 @@
         "burn": "burn",
         "laceration": "laceration"
       }
+    },
+    {
+      "name": "injury_detection_demo",
+      "url": "https://universe.roboflow.com/hlibs-workspace/injury-detection-demo",
+      "author": "hlibs workspace",
+      "license": "CC BY 4.0",
+      "workspace": "hlibs-workspace",
+      "project": "injury-detection-demo",
+      "format": "coco",
+      "approx_images": 547,
+      "class_map": {
+        "abrasion": "abrasion",
+        "bruise": "bruise",
+        "cut": "laceration",
+        "laceration": "laceration",
+        "stab wound": "laceration"
+      },
+      "red_flag_map": {
+        "stab wound": [
+          "deep_wound"
+        ]
+      },
+      "version": null,
+      "enabled": false,
+      "stage": "v2",
+      "_why_v2": "Second abrasion source plus stab wounds (deep_wound red flag)."
+    },
+    {
+      "name": "aed_wound_classification",
+      "url": "https://universe.roboflow.com/aedsem3mgr/wound-classification",
+      "author": "AEDsem3mgr",
+      "license": "CC BY 4.0",
+      "workspace": "aedsem3mgr",
+      "project": "wound-classification",
+      "format": "folder",
+      "approx_images": null,
+      "class_map": {
+        "bruises": "bruise",
+        "burn": "burn",
+        "cut": "laceration",
+        "laseration": "laceration",
+        "otarcie": "abrasion",
+        "rana kłuta": "laceration"
+      },
+      "red_flag_map": {
+        "rana kłuta": [
+          "deep_wound"
+        ]
+      },
+      "version": null,
+      "enabled": false,
+      "stage": "v2",
+      "_why_v2": "Independent abrasion source ('Otarcie' is Polish for abrasion; 'Rana kłuta' = stab wound). Count not shown on Universe; check with --inspect."
+    },
+    {
+      "name": "svc_wound_assessment",
+      "url": "https://universe.roboflow.com/svc/wound-assessment-8kvfr",
+      "author": "SVC",
+      "license": "CC BY 4.0",
+      "workspace": "svc",
+      "project": "wound-assessment-8kvfr",
+      "format": "coco",
+      "approx_images": null,
+      "class_map": {
+        "abrasion": "abrasion",
+        "bruise": "bruise",
+        "hematoma": "bruise",
+        "burn": "burn",
+        "cuts": "laceration",
+        "laceration": "laceration",
+        "stab wound": "laceration"
+      },
+      "red_flag_map": {
+        "stab wound": [
+          "deep_wound"
+        ]
+      },
+      "version": null,
+      "enabled": false,
+      "stage": "v2",
+      "_why_v2": "Many wound classes plus body-part boxes (ignored). Abscess, ulcers and bites are dropped."
+    },
+    {
+      "name": "john_injury",
+      "url": "https://universe.roboflow.com/john-byfby/injury-rghvp",
+      "author": "john",
+      "license": "Public Domain (as stated on Universe)",
+      "workspace": "john-byfby",
+      "project": "injury-rghvp",
+      "format": "folder",
+      "approx_images": null,
+      "class_map": {
+        "abrasion": "abrasion",
+        "bruise": "bruise",
+        "burn": "burn",
+        "cut": "laceration",
+        "laceration": "laceration",
+        "stab wound": "laceration"
+      },
+      "red_flag_map": {
+        "stab wound": [
+          "deep_wound"
+        ]
+      },
+      "version": null,
+      "enabled": false,
+      "stage": "v2",
+      "_why_v2": "Same 7-class layout as the widely re-uploaded Kaggle wound set; likely heavy overlap. Ingrown nail dropped."
+    },
+    {
+      "name": "wounds_type",
+      "url": "https://universe.roboflow.com/wounddetectionai/wounds_type-jtzt1",
+      "author": "WounddetectionAI",
+      "license": "Public Domain (as stated on Universe)",
+      "workspace": "wounddetectionai",
+      "project": "wounds_type-jtzt1",
+      "format": "folder",
+      "approx_images": null,
+      "class_map": {
+        "abrasions": "abrasion",
+        "bruises": "bruise",
+        "burns": "burn",
+        "cut": "laceration",
+        "laseration": "laceration"
+      },
+      "version": null,
+      "enabled": false,
+      "stage": "v2",
+      "_why_v2": "Classification set; may also be a re-upload. Check a version is published."
+    },
+    {
+      "name": "sakarya_skin_burn",
+      "url": "https://universe.roboflow.com/sakarya-university/skin_burn",
+      "author": "Sakarya University",
+      "license": "Public Domain (as stated on Universe)",
+      "workspace": "sakarya-university",
+      "project": "skin_burn",
+      "format": "coco",
+      "approx_images": null,
+      "class_map": {
+        "1st degree": "burn",
+        "2nd degree": "burn",
+        "3rd degree": "burn",
+        "not burn": "none"
+      },
+      "version": null,
+      "enabled": false,
+      "stage": "v2",
+      "_why_v2": "Burn source diversity and 'not burn' negatives. Burn is already large, so cap it; 3rd degree has no matching red flag yet."
+    },
+    {
+      "name": "ankle_dislocation",
+      "url": "https://universe.roboflow.com/sara-nabil-ew8ad/ankle-dislocation",
+      "author": "Sara Nabil",
+      "license": "CC BY 4.0",
+      "workspace": "sara-nabil-ew8ad",
+      "project": "ankle-dislocation",
+      "format": "folder",
+      "approx_images": 37,
+      "class_map": {
+        "ankle dislocation": "fracture",
+        "normal ankle": "none"
+      },
+      "red_flag_map": {
+        "ankle dislocation": [
+          "deformity"
+        ]
+      },
+      "version": null,
+      "enabled": false,
+      "stage": "v2",
+      "_why_v2": "Tiny, but 'normal ankle' gives non-sprain ankle photos that fight the single-source sprain shortcut. Check they are photos, not X-rays."
+    },
+    {
+      "name": "swollen_joints",
+      "url": "https://universe.roboflow.com/mimansa/swollen-joints",
+      "author": "Mimansa",
+      "license": "CC BY 4.0",
+      "workspace": "mimansa",
+      "project": "swollen-joints",
+      "format": "coco",
+      "approx_images": 58,
+      "class_map": {
+        "swollen joints": "sprain"
+      },
+      "version": null,
+      "enabled": false,
+      "stage": "v2",
+      "_why_v2": "Second sprain-like source. Check images: swelling may be arthritis rather than injury; drop if so."
+    },
+    {
+      "name": "broken_leg",
+      "url": "https://universe.roboflow.com/s-workspace-faefl/broken-leg",
+      "author": "s Workspace",
+      "license": "CC BY 4.0",
+      "workspace": "s-workspace-faefl",
+      "project": "broken-leg",
+      "format": "coco",
+      "approx_images": 75,
+      "class_map": {
+        "broken leg": "fracture"
+      },
+      "red_flag_map": {
+        "broken leg": [
+          "deformity"
+        ]
+      },
+      "version": null,
+      "enabled": false,
+      "stage": "v2",
+      "_why_v2": "Only visible-fracture photo set found. Check they are photos, not X-rays, and not graphic beyond what the app should show."
+    },
+    {
+      "name": "own_photos",
+      "local": true,
+      "url": "local",
+      "author": "Valeria team",
+      "license": "own photos, not redistributed",
+      "workspace": "",
+      "project": "own_photos",
+      "format": "folder",
+      "approx_images": null,
+      "class_map": {
+        "abrasion": "abrasion",
+        "laceration": "laceration",
+        "burn": "burn",
+        "sprain": "sprain",
+        "bruise": "bruise",
+        "nosebleed": "nosebleed",
+        "fracture": "fracture",
+        "none": "none"
+      },
+      "version": null,
+      "enabled": false,
+      "stage": "v2",
+      "_why_v2": "Off-distribution test set: put phone photos in data/raw/own_photos/test/<category>/ and run prepare_images.py --holdout-sources own_photos."
     }
-  ]
+  ],
+  "_note_v2": "v2 candidates (stage=v2) found 2026-12-13. All disabled until checked: run `download_images.py --inspect --stage v2` to confirm type/format, counts, classes and that a version is published, look through the images, then set enabled=true. Several wound sets reuse the same class names and probably re-upload the same original photos; prepare_images.py de-duplicates across sources, so expect fewer new images than listed."
 }

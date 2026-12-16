@@ -310,5 +310,5 @@
       "_why_v2": "Off-distribution test set: put phone photos in data/raw/own_photos/test/<category>/ and run prepare_images.py --holdout-sources own_photos."
     }
   ],
-  "_note_v2": "v2 candidates (stage=v2) found 2026-12-13. All disabled until checked: run `download_images.py --inspect --stage v2` to confirm type/format, counts, classes and that a version is published, look through the images, then set enabled=true. Several wound sets reuse the same class names and probably re-upload the same original photos; prepare_images.py de-duplicates across sources, so expect fewer new images than listed."
+  "_note_v2": "v2 candidates (stage=v2) found 2026-12-13. They stay enabled=false so the v1 commands never include them. The v2 notebook (notebooks/valeria_finetune_v2_colab.ipynb) downloads them with `download_images.py --stage v2 --include-disabled --keep-going`, builds an add-on set with `prepare_images.py --stage v2 --base`, and shows sample photos per source; leave a source out there with EXCLUDE. `download_images.py --inspect --stage v2` lists type, counts, classes and published versions without downloading. Several wound sets reuse the same class names and probably re-upload the same original photos; prepare_images.py de-duplicates across sources, so expect fewer new images than listed."
 }

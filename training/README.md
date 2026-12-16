@@ -28,6 +28,7 @@ rule-based red-flag check runs before and after the model (see `docs/LLM_FINETUN
 | `scripts/make_photo_testset.py` | Turns a folder of your own photos into a test file for `evaluate.py` |
 | `scripts/eval_litertlm.py` | Scores the exported `.litertlm` with the `litert-lm` CLI (no GPU) |
 | `notebooks/valeria_finetune_colab.ipynb` | Runs everything above on Colab |
+| `notebooks/valeria_finetune_v2_colab.ipynb` | **v2:** adds the new photo sources and trains a second model, scored against v1 |
 | `notebooks/valeria_export_kaggle.ipynb` | Merges and exports the phone model on Kaggle (free, 30 GB RAM) |
 | `NEXT_STEPS.md` | **After training:** download, export, compare, test your photos, phone |
 | `EXPORT.md` | Converting the merged model to `.litertlm` for Android |
@@ -55,6 +56,25 @@ Cautions:
 - Roboflow exports often contain augmented copies. `prepare_images.py` groups near-duplicates so copies of one photo never land in both train and test.
 - The sprain photos come from one source, so the model may learn that source's style instead of swelling. Add your own consented photos if you can.
 - **The judged science-fair test sets (60 text scenarios, 20 emergencies, 60 photos) must be built separately and never added to training.**
+
+## v2: more photo sources
+`config/image_sources.json` lists nine more Roboflow sources with `"stage": "v2"` (second sources for abrasion,
+sprain and burn, stab wounds as a `deep_wound` emergency, and visible fractures). They are `enabled: false`, so the
+v1 commands above never pick them up.
+
+Open `notebooks/valeria_finetune_v2_colab.ipynb` in Colab, pick a GPU and choose Run all. It needs the
+`ROBOFLOW_API_KEY` Colab secret once, to download the photos. It:
+1. restores the v1 data from `valeria_runs/data.zip` and leaves it untouched;
+2. downloads the v2 candidates (`download_images.py --stage v2 --include-disabled --keep-going`) and builds an add-on
+   set with `prepare_images.py --stage v2 --base training/data/images --out training/data/images_v2`. A new photo that
+   is a near-duplicate of any v1 photo is dropped, so the v1 test photos stay unseen and both models can be scored on
+   the same 944 examples;
+3. shows sample photos per source for a visual check, runs a smoke test, trains `mix_v2_r16` on text + v1 photos +
+   v2 photos, and writes `compare_v2.md` (the 944 examples) and `compare_v2_photos.md` (the new test photos).
+
+The v2 photo set is saved to Drive as `data_v2.zip`. Settings (model size, sources to exclude or hold out, cap per
+category) are in section 0 of the notebook. The raw v2 downloads are not saved to Drive: rebuilding the set in a new
+session downloads them again.
 
 ## Run it
 Local data prep (Mac):
